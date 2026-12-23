@@ -2,9 +2,22 @@
 
 **Where does your detector make mistakes?** A confusion matrix tells you how often a detector misses anomalies. A decision score histogram shows where those misses fall among the scores the model calls normal.
 
+![Two class-normalized histograms. Orange bars show 52 false alarms among 900 normal observations and 20 missed anomalies among 100 anomalies.](images/example.png)
+
+The synthetic detector above gets **92.8%** of its decisions right and still misses **one in five anomalies**. The two panels give each class its own denominator so the smaller class stays visible.
+
+[Try the threshold notebook](examples/thresholds.ipynb) · [Recreate this figure](example.py) · [Read the paper](https://doi.org/10.3390/jcp2020012)
+
 ## Quick start
 
-From the repository root, run `uv sync --locked` with Python 3.12 or later. Use `uv run python` to try the following example.
+From a local checkout with Python 3.12 or later and uv, run the following commands to install the locked environment and regenerate the example.
+
+```sh
+uv sync --locked
+uv run python example.py
+```
+
+For another project, install the wheel built with `uv build`. The installed package exposes the same API as the checkout.
 
 ```python
 from decision_score_histogram import analyze_scores
@@ -32,6 +45,18 @@ The [original study](https://doi.org/10.3390/jcp2020012) uses **normal as the po
 **The horizontal axis is relative.** First, the threshold assigns each observation to a side. Then each side is min–max scaled independently. The nearest observed score on either side can map to zero. Those observations stay on their original sides. A constant side sits at its outer edge unless all its scores equal the threshold, in which case they sit at zero.
 
 The vertical axis shows the percentage of the actual class in each bin. Each nonempty panel sums to 100%. A score of 0.8 has no probability interpretation. Compare rates across operating points because the horizontal scale can change as you move the threshold.
+
+## Choose an operating point
+
+In the [worked example](examples/thresholds.ipynb), raising the threshold from 0 to 0.2 catches 13 more anomalies at the cost of 144 additional false alarms. Select a threshold using validation data and the relative cost of each error.
+
+| Threshold | False alarms out of 900 | Misses out of 100 |
+| ---: | ---: | ---: |
+| −0.2 | 8 (0.9%) | 47 (47%) |
+| 0.0 | 52 (5.8%) | 20 (20%) |
+| 0.2 | 196 (21.8%) | 7 (7%) |
+
+These numbers come from seeded synthetic scores. For the historical experiment, see the [Isolation Forest figure](images/img1.png) from [TLIGHT test set 2](https://github.com/emmanuelaboah/TLIGHT-SYSTEM/tree/main/Dataset).
 
 ## API
 
@@ -75,7 +100,7 @@ uv run python -m unittest
 uv build
 ```
 
-The source distribution includes the tests. The wheel contains the typed package and the compatibility module.
+The source distribution includes the example, notebook and tests. The wheel contains the typed package and the compatibility module.
 
 ## Citation
 

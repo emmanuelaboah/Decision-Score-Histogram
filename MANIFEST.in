@@ -1,3 +1,4 @@
-include uv.lock .python-version
-include images/img1.png
+include example.py uv.lock .python-version
+include images/example.png images/img1.png
 recursive-include tests *.py
+recursive-include examples *.ipynb
