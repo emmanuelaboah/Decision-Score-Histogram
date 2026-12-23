@@ -1,0 +1,3 @@
+include uv.lock .python-version
+include images/img1.png
+recursive-include tests *.py
