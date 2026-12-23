@@ -1,76 +1,84 @@
 # Decision Score Histogram
-A new histogram-based approach for visualizing anomaly detection algorithm performance and prediction confidence.
 
-## Background
-Performance visualization of anomaly detection algorithms is an 
-essential aspect of anomaly and intrusion detection systems. 
-It allows analysts to highlight trends and outliers in anomaly 
-detection models results to gain intuitive understanding of detection
-models. This work presents a new way of visualizing anomaly 
-detection algorithm results using a histogram. 
+**Where does your detector make mistakes?** A confusion matrix tells you how often a detector misses anomalies. A decision score histogram shows where those misses fall among the scores the model calls normal.
 
-### Importance of the Visualization Approach
+## Quick start
 
-- provides a better understanding
-of detection algorithms performance by revealing the exact 
-proportions of true positives, true negatives, false positives, 
-and false negatives of detection algorithms. 
-- provides insights into the strengths and weaknesses of detection
-algorithms performance on different aspects of a datasets unlike 
-previous approaches that rely on only positive and negative 
-decision scores. 
-- can be applied to performance visualization and analysis of 
-supervised machine learning techniques involving 
-binary classification of imbalanced datasets.
-
-
-## Usage
-Below is an example of how to use this histogram.
-
-**Input:**
-- decision_scores: Decision/Anomaly scores of detection or binary  
-classification algorithm  --> input to class object
-- ground_truth: binary class labels of normal (+1) and anomalous (-1)
-data instances  -->  input to class object
-- fig_name (Optional: string): name for saving output plot; default is 'hist_plot'  --> input to hist_plot method
-- **Input data type**: ```list, numpy array, pandas DataFrame, pandas Series```
-
-**Output:**
-- Histogram visualization of true positives, true negatives, false
-positives and false negatives with their prediction confidences.
-
-**General use case**
-``` python
-from hist_score import AnomalyScoreHist
-fig = AnomalyScoreHist(decision_scores, ground_truth)
-fig.plot_hist(fig_name)
-```
-**Note**: The data class convention used in this work is:
-- 1: represents normal class
-- -1: represents the anomalous class
-
-The code can also handle supervised binary predictions whereby 1: class A and -1: class B.
-
-### Example
+From the repository root, run `uv sync --locked` with Python 3.12 or later. Use `uv run python` to try the following example.
 
 ```python
-from hist_score import AnomalyScoreHist
+from decision_score_histogram import analyze_scores
 
-fig = AnomalyScoreHist(test_dec, test['class'])
-fig.plot_hist('IF_histogram')
+scores = [0.8, -0.1, 0.4, 0.0, -0.7, 0.2]
+labels = [1, 1, 1, 1, -1, -1]
+result = analyze_scores(scores, labels)
+
+print(f"False alarms: {result.false_alarm_rate:.0%}")  # 25%
+print(f"Missed anomalies: {result.miss_rate:.0%}")     # 50%
+result.figure(bins=8).savefig("scores.svg")
 ```
-where ```test_dec``` is the decision score output of isolation forest 
-detection algorithm on test set 2 of [TLIGHT dataset](https://github.com/emmanuelaboah/TLIGHT-SYSTEM/tree/main/Dataset)
-and ```test['class']```
-is the class label (1, -1).
 
-![hist visualization](images/img1.png)
+`figure()` returns a Matplotlib figure without opening a window or changing the active pyplot figure. Save it as PNG, SVG or PDF. Score analysis alone does not import Matplotlib.
 
+## Read the chart
 
-## References
-Users can refer to our paper below for further insight and 
-examples:
-- Aboah Boateng E, Bruce JW. Unsupervised Machine Learning 
-Techniques for Detecting PLC Process Control Anomalies. Journal of Cybersecurity and Privacy. 
-2022; 2(2):220-244. https://doi.org/10.3390/jcp2020012
+The [original study](https://doi.org/10.3390/jcp2020012) uses **normal as the positive class**. The upper panel contains actual normal observations. The lower panel contains actual anomalies. Orange marks the errors.
 
+| Actual label | Left · predicted anomaly | Right · predicted normal |
+| --- | --- | --- |
+| Normal (+1) | False negative · false alarm | True positive |
+| Anomaly (−1) | True negative | False positive · missed anomaly |
+
+**The horizontal axis is relative.** First, the threshold assigns each observation to a side. Then each side is min–max scaled independently. The nearest observed score on either side can map to zero. Those observations stay on their original sides. A constant side sits at its outer edge unless all its scores equal the threshold, in which case they sit at zero.
+
+The vertical axis shows the percentage of the actual class in each bin. Each nonempty panel sums to 100%. A score of 0.8 has no probability interpretation. Compare rates across operating points because the horizontal scale can change as you move the threshold.
+
+## API
+
+`analyze_scores(scores, labels, *, threshold=0.0, higher_is_normal=True)` returns a `ScoreDistribution`.
+
+| Argument | Meaning |
+| --- | --- |
+| `scores` | Nonempty finite numeric vector or single-column table |
+| `labels` | One +1 or −1 per score, matched by position |
+| `threshold` | Finite cutoff in the original score units. Ties predict normal. |
+| `higher_is_normal` | Use `False` for detectors that assign higher scores to anomalies. |
+
+The calculation uses float64. Integer vectors and integer cutoffs outside ±2⁵³ are rejected to prevent rounding at the decision boundary.
+
+For example, if larger scores indicate anomalies and the cutoff is 0.7, use the original score values directly.
+
+```python
+from decision_score_histogram import analyze_scores
+
+result = analyze_scores([0.1, 0.7, 0.9], [1, 1, -1], threshold=0.7, higher_is_normal=False)
+assert result.n_normal == 2
+assert result.n_anomalous == 1
+assert result.miss_rate == 0
+```
+
+- `false_alarm_rate` and `miss_rate` are fractions. If a class is absent, its rate is `None` and its panel is marked empty.
+- `true_positives`, `true_negatives`, `false_positives` and `false_negatives` are read-only one-dimensional arrays of scaled scores in input order within each group.
+- `figure(bins=20)` sets the number of bins **per side**. A smaller number is useful for small samples.
+
+### Existing notebooks
+
+`from hist_score import AnomalyScoreHist` still works. The original `plot_hist("scores")` call saves `plots/scores.png` and opens pyplot. The revised `compute_hist_data` returns four scaled columns ready to plot. Skip any manual negative-side flipping.
+
+## Development
+
+```sh
+uv run ruff check .
+uv run ruff format --check .
+uv run mypy
+uv run python -m unittest
+uv build
+```
+
+The source distribution includes the tests. The wheel contains the typed package and the compatibility module.
+
+## Citation
+
+Emmanuel Aboah Boateng and J. W. Bruce (2022). [Unsupervised Machine Learning Techniques for Detecting PLC Process Control Anomalies](https://doi.org/10.3390/jcp2020012). *Journal of Cybersecurity and Privacy*, 2(2), 220–244.
+
+[MIT license](LICENSE)
