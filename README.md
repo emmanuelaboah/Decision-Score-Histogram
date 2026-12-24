@@ -58,6 +58,20 @@ In the [worked example](examples/thresholds.ipynb), raising the threshold from 0
 
 These numbers come from seeded synthetic scores. For the historical experiment, see the [Isolation Forest figure](images/img1.png) from [TLIGHT test set 2](https://github.com/emmanuelaboah/TLIGHT-SYSTEM/tree/main/Dataset).
 
+### What would change the threshold choice?
+
+Suppose a false alarm costs one unit. Multiply the number of misses by the cost of one miss and add the false alarms. The same synthetic scores give three different choices.
+
+| Threshold | Miss costs 1 unit | Miss costs 5 units | Miss costs 15 units |
+| ---: | ---: | ---: | ---: |
+| −0.2 | **55** | 243 | 713 |
+| 0.0 | 72 | **152** | 352 |
+| 0.2 | 203 | 231 | **301** |
+
+Each bold value is the lowest total cost among the three thresholds in that column. Moving from 0 to 0.2 breaks even when one miss costs as much as 144 ÷ 13 ≈ **11.08 false alarms**.
+
+Use raw counts when the validation sample reflects the expected class mix. If the anomaly rate changes, weight the two error rates by the expected numbers of normal and anomalous observations before comparing costs.
+
 ## API
 
 `analyze_scores(scores, labels, *, threshold=0.0, higher_is_normal=True)` returns a `ScoreDistribution`.
